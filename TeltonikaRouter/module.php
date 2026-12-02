@@ -1001,7 +1001,17 @@ class TeltonikaRouter extends IPSModule
 
             $data[$name] = (GetValue($child));
 
+            
+            if ($variable['ObjectIdent'] == "Connection")
+            {
+                $data["ConnectionChanged"]= IPS_GetVariable($child)["VariableChanged"];
+            }
+            
+
+
         }
+
+        
 
         return $data;
     }
