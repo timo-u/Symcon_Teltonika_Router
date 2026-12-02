@@ -129,6 +129,12 @@
 					"name": "ShowDataUsageSum",
 					"caption": "Show Data-Usage Sum"
 				}
+				,
+				{
+					"type": "CheckBox",
+					"name": "ShowIo",
+					"caption": "Show IO status"
+				}
 			]
 		}
 	],

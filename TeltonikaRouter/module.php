@@ -24,6 +24,8 @@ class TeltonikaRouter extends IPSModule
         $this->RegisterPropertyBoolean('ShowCcid', false);
         $this->RegisterPropertyBoolean('ShowFailoverInfomation', false);
 
+        $this->RegisterPropertyBoolean('ShowIO', false);
+
         $this->RegisterPropertyBoolean('ShowDataUsage', false);
         $this->RegisterPropertyInteger('DataUsageInterval', 3);
         $this->RegisterPropertyBoolean('ShowDataUsageSum', false);
@@ -68,8 +70,11 @@ class TeltonikaRouter extends IPSModule
             case "UpdateValues":
                 $this->UpdateValues();
                 break;
-            case "FirmwareUpdate":
-                $this->FirmwareUpdate();
+            case "IOdio0":
+                $this->SetOutput("dio0", $Value);
+                break;
+            case "IOdio1":
+                $this->SetOutput("dio1", $Value);
                 break;
 
 
@@ -96,7 +101,7 @@ class TeltonikaRouter extends IPSModule
                     'Firmware',
                     'Uptime',
                     'Signal0', 'TxGBytes0', 'RxGBytes0', 'Temperature0', 'Band0', 'Provider0',
-                    'Signal1', 'TxGBytes1', 'RxGBytes1', 'Temperature1', 'Band1', 'Provider1', 
+                    'Signal1', 'TxGBytes1', 'RxGBytes1', 'Temperature1', 'Band1', 'Provider1',
                     'DataUsageTxGBytes', 'DataUsageRxGBytes', 'DataUsageSumGBytes',
                     'Load'
                 ];
@@ -316,7 +321,7 @@ class TeltonikaRouter extends IPSModule
             $url = "http://".$url;
         }
 
-        if ($GetParameter != "" && count($GetParameter)>0) {
+        if ($GetParameter != "" && count($GetParameter) > 0) {
             $url = $url.$subpath. "?".  implode("&", $GetParameter);
         } else {
             $url = $url.$subpath;
@@ -376,15 +381,14 @@ class TeltonikaRouter extends IPSModule
                 return false;
 
             }
-			if ($data->errors[0]->code == 121) { // Invalid session
+            if ($data->errors[0]->code == 121) { // Invalid session
                 $this->SendDebug(__FUNCTION__, 'Login failed for any reason', 0);
-                if(property_exists($data->errors[0], 'error'))
-				{
-					$this->SendDebug(__FUNCTION__, 'Error: '. $data->errors[0]->error, 0);
-				}
-				$this->SendDebug(__FUNCTION__, 'From firmware version 7.12 on RUTX family devices, HTTPS is enforced by default.', 0);
+                if (property_exists($data->errors[0], 'error')) {
+                    $this->SendDebug(__FUNCTION__, 'Error: '. $data->errors[0]->error, 0);
+                }
+                $this->SendDebug(__FUNCTION__, 'From firmware version 7.12 on RUTX family devices, HTTPS is enforced by default.', 0);
                 $this->SetStatus(204); // Login failed for any reason
-				return false;
+                return false;
 
             }
         }
@@ -455,46 +459,40 @@ class TeltonikaRouter extends IPSModule
                         $this->MaintainVariable('Provider'.$modemnumber, $modemname. $this->Translate('Provider'), 3, '', $modemnumber * 10 + 31, true);
                         $this->MaintainVariable('Band'.$modemnumber, $modemname. $this->Translate('Band'), 3, '', $modemnumber * 10 + 32, true);
                         $this->MaintainVariable('CCID'.$modemnumber, $modemname. $this->Translate('CCID'), 3, '', $modemnumber * 10 + 33, $this->ReadPropertyBoolean('ShowCcid'));
-                     	$this->MaintainVariable('Signal'.$modemnumber, $modemname. $this->Translate('Signal (RSSI)'), 1, 'TR_Signal', $modemnumber * 10 + 34, true);
+                        $this->MaintainVariable('Signal'.$modemnumber, $modemname. $this->Translate('Signal (RSSI)'), 1, 'TR_Signal', $modemnumber * 10 + 34, true);
                         $this->MaintainVariable('TxGBytes'.$modemnumber, $modemname. $this->Translate('Send GBytes'), 2, 'TR_Traffic', $modemnumber * 10 + 35, $this->ReadPropertyBoolean('ShowTrafficInfomation'));
                         $this->MaintainVariable('RxGBytes'.$modemnumber, $modemname. $this->Translate('Received GBytes'), 2, 'TR_Traffic', $modemnumber * 10 + 36, $this->ReadPropertyBoolean('ShowTrafficInfomation'));
                         $this->MaintainVariable('Temperature'.$modemnumber, $modemname. $this->Translate('Temperature'), 1, 'TR_Temperature', $modemnumber * 10 + 39, true);
 
-						if (property_exists($modemData, 'provider'))
-						{
-							$this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Provider: ' . $modemData->provider, 0);
-							$this->SetValue('Provider'.$modemnumber, $modemData->provider);
-						}	
-						if (property_exists($modemData, 'signal'))
-						{
-							$this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Signal: ' . $modemData->signal, 0);
-							if ($modemData->signal != "N/A") {
-								$this->SetValue('Signal'.$modemnumber, $modemData->signal);
-							}
-						}	
-						if (property_exists($modemData, 'band'))
-						{
-							$this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Band: ' . $modemData->band, 0);
-							$this->SetValue('Band'.$modemnumber, $modemData->band);
-						}	
-						if (property_exists($modemData, 'iccid'))
-						{
-							$this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' CCID: ' . $modemData->iccid, 0);
-							if ($this->ReadPropertyBoolean('ShowCcid')) {
-								$this->SetValue('CCID'.$modemnumber, $modemData->iccid);
-							}
-						}
-                         if ($this->ReadPropertyBoolean('ShowTrafficInfomation') && property_exists($modemData, 'txbytes') && property_exists($modemData, 'rxbytes'))
-						{
-							$this->SetValue('TxGBytes'.$modemnumber, $modemData->txbytes / 1073741824); // txbytes/1024/1024/1024 Umrechnung Byte auf GB
+                        if (property_exists($modemData, 'provider')) {
+                            $this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Provider: ' . $modemData->provider, 0);
+                            $this->SetValue('Provider'.$modemnumber, $modemData->provider);
+                        }
+                        if (property_exists($modemData, 'signal')) {
+                            $this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Signal: ' . $modemData->signal, 0);
+                            if ($modemData->signal != "N/A") {
+                                $this->SetValue('Signal'.$modemnumber, $modemData->signal);
+                            }
+                        }
+                        if (property_exists($modemData, 'band')) {
+                            $this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' Band: ' . $modemData->band, 0);
+                            $this->SetValue('Band'.$modemnumber, $modemData->band);
+                        }
+                        if (property_exists($modemData, 'iccid')) {
+                            $this->SendDebug(__FUNCTION__, 'Modem: '.$modemnumber.' CCID: ' . $modemData->iccid, 0);
+                            if ($this->ReadPropertyBoolean('ShowCcid')) {
+                                $this->SetValue('CCID'.$modemnumber, $modemData->iccid);
+                            }
+                        }
+                        if ($this->ReadPropertyBoolean('ShowTrafficInfomation') && property_exists($modemData, 'txbytes') && property_exists($modemData, 'rxbytes')) {
+                            $this->SetValue('TxGBytes'.$modemnumber, $modemData->txbytes / 1073741824); // txbytes/1024/1024/1024 Umrechnung Byte auf GB
                             $this->SetValue('RxGBytes'.$modemnumber, $modemData->rxbytes / 1073741824);
                         }
-						if (property_exists($modemData, 'temperature'))
-						{
-                        $this->SetValue('Temperature'.$modemnumber, $modemData->temperature);
+                        if (property_exists($modemData, 'temperature')) {
+                            $this->SetValue('Temperature'.$modemnumber, $modemData->temperature);
                         }
 
-						$modemnumber = $modemnumber+1;
+                        $modemnumber = $modemnumber + 1;
                     }
                 }
             }
@@ -546,24 +544,24 @@ class TeltonikaRouter extends IPSModule
 
         if ($this->ReadPropertyBoolean('ShowDataUsage')) {
 
-            switch($this->ReadPropertyInteger('DataUsageInterval')){
-            case 1: // Day  ==> Stundenweise seit 00:00 Uhr
-                $interval = "day";
-                break;
-            case 2: // Week ==> Tageweise seit Montag
-                $interval = "week";
-                break;
-            case 3: // Month ==> Tageweise seit 1. des Monats
-                $interval = "month";
-                break;
-            case 4: // Month ==> Tageweise seit 1. des Jahres
-                $interval = "year";
-                break;
-            default: // Total ==> Tageweise seit aufzeichnung
-                $interval = "total";
-            
+            switch ($this->ReadPropertyInteger('DataUsageInterval')) {
+                case 1: // Day  ==> Stundenweise seit 00:00 Uhr
+                    $interval = "day";
+                    break;
+                case 2: // Week ==> Tageweise seit Montag
+                    $interval = "week";
+                    break;
+                case 3: // Month ==> Tageweise seit 1. des Monats
+                    $interval = "month";
+                    break;
+                case 4: // Month ==> Tageweise seit 1. des Jahres
+                    $interval = "year";
+                    break;
+                default: // Total ==> Tageweise seit aufzeichnung
+                    $interval = "total";
+
             }
-              $this->SendDebug(__FUNCTION__, 'Gat DataUsage for interval: ' . $interval, 0);
+            $this->SendDebug(__FUNCTION__, 'Gat DataUsage for interval: ' . $interval, 0);
 
             $parameter = array( "method" => "get",
                                 "subpath" => "/api/data_usage/".$interval."/status",
@@ -576,33 +574,63 @@ class TeltonikaRouter extends IPSModule
                     $rxs = 0.0;
                     $txs = 0.0;
                     foreach ($data->apidata->data as $entry) {
-                        $rxs += ($entry[1]/1024/1024/1024);
-                        $txs += ($entry[2]/1024/1024/1024);
+                        $rxs += ($entry[1] / 1024 / 1024 / 1024);
+                        $txs += ($entry[2] / 1024 / 1024 / 1024);
                     }
-                    
+
                     $this->SetValue('DataUsageRxGBytes', $rxs);
                     $this->SetValue('DataUsageTxGBytes', $txs);
                     $this->SendDebug(__FUNCTION__, 'DataUsageTxGBytes: ' . $txs. ' GB | DataUsageRxGBytes: ' . $rxs. ' GB', 0);
 
 
-                    if($this->ReadPropertyBoolean('ShowDataUsageSum')){
-                        $sum = $rxs+$txs;
+                    if ($this->ReadPropertyBoolean('ShowDataUsageSum')) {
+                        $sum = $rxs + $txs;
                         $this->SetValue('DataUsageSumGBytes', $sum);
                         $this->SendDebug(__FUNCTION__, 'DataUsageSumGBytes: ' . $sum. ' GB', 0);
 
                     }
 
-                   
+
                 }
             }
+
+
+            if($this->ReadPropertyBoolean('ShowIO'))
+                $this->UpdateIo();
+
+
+
         }
-
-
-
-
-
-
     }
+
+
+    private function UpdateIo()
+    {
+        $this->SendDebug(__FUNCTION__, 'Gat IO-Status', 0);
+
+        $parameter = array( "method" => "get",
+                            "subpath" => "/api/io/status",
+                            "getparameter" => array() );
+        $data =  $this->ApiCall($parameter);
+
+        if ($data != false) {
+            $data = json_decode($data);
+            if (property_exists($data, 'apidata') && property_exists($data->apidata, 'data')) {
+                foreach ($data->apidata->data as $entry) {
+                    $this->SendDebug(__FUNCTION__, 'IO: ' . print_r($entry, true), 0);
+
+
+                    $this->SendDebug(__FUNCTION__, 'IO-ID: '. $entry->id . " Value: ". $entry->value, 0);
+                    $this->MaintainVariable('IO'.$entry->id, strtoupper($entry->id), 0, '~Switch', 100, $this->ReadPropertyBoolean('ShowIO'));
+                    $this->MaintainAction('IO'.$entry->id, $entry->direction == "out");
+                    $this->SetValue('IO'.$entry->id, $entry->value);
+                }
+
+
+            }
+        }
+    }
+
 
     private function Reboot()
     {
@@ -739,6 +767,32 @@ class TeltonikaRouter extends IPSModule
         }
     }
 
+    public function SetOutput(string $id, bool $value)
+    {
+
+        $postfield = json_encode(array("data" => array('value' => strval(intval($value)))));
+        $this->SendDebug(__FUNCTION__, "postfield: ".$postfield, 0);
+
+        $parameter = array( "method" => "POST",
+                            "postfield" => $postfield,
+                            "subpath" => "/api/io/".$id."/actions/change_state",
+                            "getparameter" => array()
+                                   );
+
+        $response = ($this->ApiCall($parameter));
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
+        $data = json_decode($response);
+
+        if ($data->apidata->success) {
+            $this->SendDebug(__FUNCTION__, "SetOutput ID: ".$id. " Value: ".intval($value) . " erfolgreich", 0);
+        }
+        $this->UpdateIo();
+        return $data;
+    }
+
     public function AddPortForwarding(array $postdata)
     {
         $postfield = json_encode(array("data" => $postdata,));
@@ -750,11 +804,10 @@ class TeltonikaRouter extends IPSModule
                                    );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
 
         if ($data->apidata->success) {
@@ -778,11 +831,10 @@ class TeltonikaRouter extends IPSModule
                                    );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
 
         if ($data->apidata->success) {
@@ -803,11 +855,10 @@ class TeltonikaRouter extends IPSModule
                                    );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
 
         if ($data->apidata->success) {
@@ -825,61 +876,57 @@ class TeltonikaRouter extends IPSModule
                             "getparameter" => array()   );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
 
         return $data;
     }
-	private function GetSpeedtestOptions()
+    private function GetSpeedtestOptions()
     {
         $parameter = array( "method" => "GET",
                             "subpath" => "/api/speedtest/options",
                             "getparameter" => array()   );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
-		$this->SendDebug(__FUNCTION__, "response: ". $response, 0);
+        $this->SendDebug(__FUNCTION__, "response: ". $response, 0);
         return $data;
     }
-	
-	public function GetSpeedtestStatus()
+
+    public function GetSpeedtestStatus()
     {
         $parameter = array( "method" => "GET",
                             "subpath" => "/api/speedtest/status",
                             "getparameter" => array()   );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
-		$this->SendDebug(__FUNCTION__, "response: ". $response, 0);
+        $this->SendDebug(__FUNCTION__, "response: ". $response, 0);
         return $data;
     }
-	
-	public function StartSpeedtest(string $ServerUrl)
+
+    public function StartSpeedtest(string $ServerUrl)
     {
-		if($ServerUrl== null || $ServerUrl =="")
-		{
-		$this->SendDebug(__FUNCTION__, "Starte Speedtest ohne definierten Server.", 0);
-		$ServerUrl = JSON_DECODE(JSON_ENCODE($this->GetSpeedtestOptions()),true)['apidata']['data'][0]['url'];
-		$this->SendDebug(__FUNCTION__, "URL für ersten hinterlegten Server: ". $ServerUrl, 0);
-		}
-		
-		$this->SendDebug(__FUNCTION__, "Starte Speedtest zu Server: ". $ServerUrl, 0);
-		
-        $postfield = json_encode(array("data" => array("url" =>$ServerUrl)));
+        if ($ServerUrl == null || $ServerUrl == "") {
+            $this->SendDebug(__FUNCTION__, "Starte Speedtest ohne definierten Server.", 0);
+            $ServerUrl = JSON_DECODE(JSON_ENCODE($this->GetSpeedtestOptions()), true)['apidata']['data'][0]['url'];
+            $this->SendDebug(__FUNCTION__, "URL für ersten hinterlegten Server: ". $ServerUrl, 0);
+        }
+
+        $this->SendDebug(__FUNCTION__, "Starte Speedtest zu Server: ". $ServerUrl, 0);
+
+        $postfield = json_encode(array("data" => array("url" => $ServerUrl)));
 
         $parameter = array( "method" => "POST",
                             "postfield" => $postfield,
@@ -888,11 +935,10 @@ class TeltonikaRouter extends IPSModule
                                    );
 
         $response = ($this->ApiCall($parameter));
-		if($response == false)
-		{
-			echo "Fehlerhafte API-Antwort".PHP_EOL;
-			return false; 
-		}
+        if ($response == false) {
+            echo "Fehlerhafte API-Antwort".PHP_EOL;
+            return false;
+        }
         $data = json_decode($response);
 
         return $data;
@@ -910,7 +956,7 @@ class TeltonikaRouter extends IPSModule
 
         $this->MaintainVariable('DataUsageTxGBytes', $this->Translate('Data-Usage Send'), 2, 'TR_Traffic', 60, $this->ReadPropertyBoolean('ShowDataUsage'));
         $this->MaintainVariable('DataUsageRxGBytes', $this->Translate('Data-Usage Received'), 2, 'TR_Traffic', 61, $this->ReadPropertyBoolean('ShowDataUsage'));
-        $this->MaintainVariable('DataUsageSumGBytes', $this->Translate('Data-Usage Sum'), 2, 'TR_Traffic', 62, $this->ReadPropertyBoolean('ShowDataUsage')&& $this->ReadPropertyBoolean('ShowDataUsageSum'));
+        $this->MaintainVariable('DataUsageSumGBytes', $this->Translate('Data-Usage Sum'), 2, 'TR_Traffic', 62, $this->ReadPropertyBoolean('ShowDataUsage') && $this->ReadPropertyBoolean('ShowDataUsageSum'));
 
 
 

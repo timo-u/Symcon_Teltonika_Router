@@ -55,7 +55,8 @@
 			"Week": "Woche",
 			"Month": "Monat",
 			"Year": "Jahr",
-			"Total": "Gesamt"
+			"Total": "Gesamt",
+			"Show IO status": "IO Status anzeigen"
 		}
 	}
 }
